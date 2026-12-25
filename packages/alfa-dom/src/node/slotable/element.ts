@@ -177,7 +177,24 @@ export class Element<N extends string = string> extends Slotable<"element"> {
       }
 
       if (Element.isSlot(this)) {
-        return Sequence.from(this.assignedNodes());
+        // A slot with no assigned nodes renders its fallback content, i.e. its
+        // own children. Those children can themselves be slots, so flatten them
+        // the same way as the children of any other element.
+        // https://dom.spec.whatwg.org/#concept-slotable-assigned
+        const assigned = [...this.assignedNodes()];
+        if (assigned.length > 0) {
+          return Sequence.from(assigned);
+        }
+
+        const fallback: Array<Node> = [];
+        for (const child of treeChildren) {
+          if (Element.isSlot(child)) {
+            fallback.push(...child.children(options));
+          } else {
+            fallback.push(child);
+          }
+        }
+        return Sequence.from(fallback);
       }
 
       for (const child of treeChildren) {
@@ -363,8 +380,7 @@ export class Element<N extends string = string> extends Slotable<"element"> {
   public toJSON(
     options: BaseNode.SerializationOptions & {
       verbosity:
-        | json.Serializable.Verbosity.Minimal
-        | json.Serializable.Verbosity.Low;
+        json.Serializable.Verbosity.Minimal | json.Serializable.Verbosity.Low;
     },
   ): Element.MinimalJSON;
 

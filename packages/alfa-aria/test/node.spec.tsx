@@ -1,6 +1,7 @@
 import { test } from "@siteimprove/alfa-test";
 
 import { Device } from "@siteimprove/alfa-device";
+import { h } from "@siteimprove/alfa-dom";
 
 import { Node } from "../src/index.ts";
 
@@ -762,4 +763,28 @@ test(`.from() does not expose open dialog with explicit inert attribute`, (t) =>
       },
     ],
   });
+});
+
+test(`.from() exposes fallback content of a slot with no assigned nodes`, (t) => {
+  const target = (
+    <div>
+      {h.shadow([
+        <div role="list" aria-label="List">
+          <slot>
+            <div role="listitem">First</div>
+            <div role="listitem">Second</div>
+          </slot>
+        </div>,
+      ])}
+    </div>
+  );
+
+  const list = Node.from(target, device).children().first().getUnsafe();
+
+  t.deepEqual(
+    [...list.children()].map(
+      (child) => (child.toJSON() as { role?: string | null }).role ?? null,
+    ),
+    ["listitem", "listitem"],
+  );
 });

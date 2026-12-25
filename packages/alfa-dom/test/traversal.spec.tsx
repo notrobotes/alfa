@@ -64,3 +64,32 @@ test(".parent() of a slottable child of a shadow host returns the slot's parent 
     }
   }
 });
+
+test(".children() of an unassigned slot returns its fallback content in flat traversal", (t) => {
+  const first = <div>First</div>;
+  const second = <div>Second</div>;
+  const slot = (
+    <slot>
+      {first}
+      {second}
+    </slot>
+  );
+  // The slot must live in a shadow tree for assignment to apply.
+  void (<div>{h.shadow([slot])}</div>);
+
+  t.deepEqual([...slot.children(Node.flatTree)], [first, second]);
+});
+
+test(".children() of a slot with assigned nodes ignores its fallback content in flat traversal", (t) => {
+  const assigned = <span>Assigned</span>;
+  const fallback = <div>Fallback</div>;
+  const slot = <slot>{fallback}</slot>;
+  const host = (
+    <div>
+      {h.shadow([slot])}
+      {assigned}
+    </div>
+  );
+
+  t.deepEqual([...slot.children(Node.flatTree)], [assigned]);
+});
