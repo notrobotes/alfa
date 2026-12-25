@@ -198,12 +198,26 @@ export namespace Node {
     // Find all elements in the tree. As explicit ownership is specified via ID
     // references, it cannot cross shadow or document boundaries.
 
-    const exclusiveDescendants = getElementDescendants(root);
+    // Include elements inside shadow roots. ID references cannot cross shadow
+    // boundaries, so each reference is resolved against the tree root of the
+    // element that carries the `aria-owns` attribute (its shadow root, or the
+    // document).
+    const shadowIncluding = dom.Node.Traversal.of("composed");
+    const exclusiveDescendants = getElementDescendants(root, shadowIncluding);
     const elements = dom.Element.isElement(root)
       ? exclusiveDescendants.prepend(root)
       : exclusiveDescendants;
 
-    const ids = getElementIdMap(root);
+    const idMaps = new globalThis.Map<dom.Node, Map<string, dom.Element>>();
+    const idsOf = (element: dom.Element): Map<string, dom.Element> => {
+      const treeRoot = element.root();
+      let ids = idMaps.get(treeRoot);
+      if (ids === undefined) {
+        ids = getElementIdMap(treeRoot);
+        idMaps.set(treeRoot, ids);
+      }
+      return ids;
+    };
 
     // Do a first pass over `aria-owns` attributes and collect the referenced
     // elements.
@@ -214,7 +228,7 @@ export namespace Node {
             element,
             attribute
               .tokens()
-              .collect((id) => ids.get(id))
+              .collect((id) => idsOf(element).get(id))
               // Reject references from the element to itself or its ancestors
               // as these would cause cyclic references.
               .reject(

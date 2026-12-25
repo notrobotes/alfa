@@ -1,6 +1,7 @@
 import { test } from "@siteimprove/alfa-test";
 
 import { Device } from "@siteimprove/alfa-device";
+import { h } from "@siteimprove/alfa-dom";
 
 import { Node } from "../src/index.ts";
 
@@ -762,4 +763,53 @@ test(`.from() does not expose open dialog with explicit inert attribute`, (t) =>
       },
     ],
   });
+});
+
+test(`.from() resolves aria-owns references inside the same shadow root`, (t) => {
+  const target = (
+    <div>
+      {h.shadow([
+        <div role="menu" aria-label="Menu">
+          <div role="group" aria-owns="i1 i2"></div>
+        </div>,
+        <div role="menuitem" id="i1" tabIndex={0}>
+          First
+        </div>,
+        <div role="menuitem" id="i2" tabIndex={-1}>
+          Second
+        </div>,
+      ])}
+    </div>
+  );
+
+  const menu = Node.from(target, device).children().first().getUnsafe();
+  const group = menu.children().first().getUnsafe();
+
+  t.equal(group.children().size, 2);
+  t.deepEqual(
+    [...group.children()].map(
+      (child) => (child.toJSON() as { role?: string | null }).role ?? null,
+    ),
+    ["menuitem", "menuitem"],
+  );
+});
+
+test(`.from() does not resolve aria-owns across a shadow boundary`, (t) => {
+  const target = (
+    <div>
+      {h.shadow([<div role="group" aria-owns="outside"></div>])}
+      <div id="outside" role="menuitem">
+        Outside
+      </div>
+    </div>
+  );
+
+  const group = Node.from(target, device)
+    .children()
+    .find(
+      (child) => (child.toJSON() as { role?: string | null }).role === "group",
+    )
+    .getUnsafe();
+
+  t.equal(group.children().size, 0);
 });
